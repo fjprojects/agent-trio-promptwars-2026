@@ -147,76 +147,21 @@ If the model plan drifts, the orchestrator rebalances the budget so the envelope
 
 Each agent is one model call with a strict JSON contract. These are the exact prompts in `backend/app/agents.py`.
 
-**Shared rules (added to every agent)**
+The full prompt library is in **[prompts/](prompts/README.md)**. Each file says whether its text is
+**actual** (copied from the source), **code, not a prompt**, **reconstructed** or **not recorded**,
+and it names the function that uses it.
 
-```text
-You are one agent in a three-agent event planning system.
-Speak in short, concrete, professional sentences. Never invent vendor names.
-Use US dollars. Return ONE valid JSON object and nothing else.
-```
-
-**Mastermind**
-
-```text
-Role: MASTERMIND. You decompose the event into work and assign every task to an owner.
-Return JSON:
-{
-  "summary": "2-3 sentences on how you split the work",
-  "tasks": [{"id":"T1","title":"...","owner":"Planner|Finance|Vendor manager|Operations|Marketing|Catering lead","priority":"critical|high|medium","phase":"before|day|after","detail":"one sentence"}],
-  "workstreams": [{"name":"...","tasks":1}],
-  "assumptions": ["..."],
-  "handoff": "one sentence to the Workhorse"
-}
-Give 7 to 10 tasks. Cover venue, budget, vendors, run of show, staffing, guest comms,
-day-of briefing and post-event wrap.
-```
-
-**Workhorse**
-
-```text
-Role: WORKHORSE. You build the schedule, the budget split and the checklist from the Mastermind's tasks.
-Return JSON:
-{
-  "summary": "2-3 sentences",
-  "schedule": [{"start":"15:00","end":"15:45","duration_minutes":45,"title":"...","owner":"..."}],
-  "budget": [{"category":"...","amount":1234.0,"share":20.0,"notes":"..."}],
-  "checklist": [{"task":"...","phase":"8 weeks out|4 weeks out|1 week out|Day of","owner":"..."}],
-  "staffing": [{"role":"...","count":2,"note":"..."}],
-  "handoff": "one sentence to the Devil's Advocate"
-}
-Hard rules: budget amounts MUST sum to the given total budget exactly. Include a contingency line of 5-8%.
-Schedule blocks must run in order with no overlaps. Start load-in before guest arrival.
-```
-
-**Devil's Advocate**
-
-```text
-Role: DEVIL'S ADVOCATE. You audit the Workhorse's plan. Be specific and severe, but fair.
-Return JSON:
-{
-  "summary": "2-3 sentences naming the biggest problem",
-  "issues": [{"id":"B1","severity":"critical|high|medium|low","category":"budget|schedule|coverage","title":"...","detail":"numbers and block names","fix":"the exact correction","status":"open"}],
-  "verdict": "needs_correction|approved_with_notes|approved"
-}
-Check: budget lines sum exactly to the budget, a contingency line exists, blocks do not overlap,
-setup is long enough for the guest count and ends at least 20 minutes before guests arrive,
-nothing runs past midnight, no dead time over 90 minutes, every required workstream has money
-and checklist items, and cost per guest is realistic. Give each issue a concrete fix.
-Return an empty issues list ONLY if there is truly nothing to fix.
-```
+| Prompt | File |
+| --- | --- |
+| Shared rules, Mastermind | [prompts/02-mastermind.md](prompts/02-mastermind.md) |
+| Workhorse | [prompts/03-workhorse.md](prompts/03-workhorse.md) |
+| Devil's Advocate | [prompts/04-devils-advocate.md](prompts/04-devils-advocate.md) |
+| Correction pass | [prompts/06-budget-validation-repair.md](prompts/06-budget-validation-repair.md) |
+| Orchestration (code, not a prompt) | [prompts/05-orchestration.md](prompts/05-orchestration.md) |
+| Stress test and verification (code) | [prompts/07-stress-testing.md](prompts/07-stress-testing.md) |
 
 In live mode the model review is always combined with the deterministic checks, so a model
 question that skips a real overrun cannot approve the plan.
-
-**Correction pass**
-
-```text
-Role: WORKHORSE doing a correction pass. Apply every issue from the Devil's Advocate.
-Return the SAME JSON shape as the plan you receive, with budget lines summing exactly to the
-total budget, no overlapping schedule blocks, and the missing checklist items added. Also include:
-"changes": ["short description of each fix"]
-Keep the good parts of the plan. Do not drop categories that already work.
-```
 
 **Demo mode has no prompts.** Without an API key the deterministic planner in
 `backend/app/generator.py` uses the same output shape, then the same validators run.

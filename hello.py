@@ -1,0 +1,1 @@
+print("PromptWars setup successful")
